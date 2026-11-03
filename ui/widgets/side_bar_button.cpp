@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/side_bar_button.h"
 
+#include "ui/style/style_core_policy.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
 #include "styles/style_widgets.h"
@@ -151,7 +152,9 @@ void SideBarButton::setShowText(bool shown) {
 }
 
 int SideBarButton::resizeGetHeight(int newWidth) {
-	auto result = _st.minHeight;
+	auto result = std::max(
+		style::AdjustUiDensity(_st.minHeight),
+		_st.style.font->height + 2);
 	if (!_showText) {
 		return result;
 	}
@@ -166,7 +169,8 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
 	const auto clip = e->rect();
 
-	const auto &bg = _active ? _st.textBgActive : _st.textBg;
+	const auto capsule = _active && style::CurrentUiPolicy().sideBarCapsule;
+	const auto &bg = capsule ? _st.textBg : (_active ? _st.textBgActive : _st.textBg);
 	p.fillRect(clip, bg);
 
 	RippleButton::paintRipple(p, 0, 0);
@@ -179,6 +183,22 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 		const auto &icon = computeIcon();
 		const auto x = iconLeft();
 		const auto y = iconTop();
+		if (capsule) {
+			const auto horizontal = 8;
+			const auto capsuleHeight = std::max(icon.height() - 8, 2);
+			const auto capsuleRect = QRect(
+				x - horizontal,
+				y + (icon.height() - capsuleHeight) / 2,
+				icon.width() + 2 * horizontal,
+				capsuleHeight);
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(_st.textBgActive);
+			p.drawRoundedRect(
+				capsuleRect,
+				capsuleHeight / 2,
+				capsuleHeight / 2);
+		}
 		if (_iconCacheBadgeWidth || (_lock.locked && !_showText)) {
 			validateIconCache();
 			p.drawImage(x, y, _active ? _iconCacheActive : _iconCache);

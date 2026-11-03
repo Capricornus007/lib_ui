@@ -6,6 +6,7 @@
 //
 #include "ui/widgets/buttons.h"
 
+#include "ui/style/style_core_policy.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/effects/cross_animation.h"
 #include "ui/effects/numbers_animation.h"
@@ -303,8 +304,12 @@ RoundButton::RoundButton(
 : RippleButton(parent, st.ripple)
 , _textFull(std::move(text) | rpl::map(Text::WithEntities))
 , _st(st)
-, _roundRect(st.radius ? st.radius : st::buttonRadius, _st.textBg)
-, _roundRectOver(st.radius ? st.radius : st::buttonRadius, _st.textBgOver)
+, _roundRect(style::RoundButtonRadius(
+		st.radius ? st.radius : st::buttonRadius,
+		style::AdjustUiDensity(st.height)), _st.textBg)
+, _roundRectOver(style::RoundButtonRadius(
+		st.radius ? st.radius : st::buttonRadius,
+		style::AdjustUiDensity(st.height)), _st.textBgOver)
 , _fullRadius(st.fullRadius) {
 	_textFull.value(
 	) | rpl::on_next([=](const TextWithEntities &text) {
@@ -421,25 +426,27 @@ void RoundButton::resizeToText(const TextWithEntities &text) {
 		_text.setMarkedText(_st.style, text, kMarkupTextOptions, _context);
 	}
 	int innerWidth = _text.maxWidth() + addedWidth();
+	const auto styledHeight = std::max(
+		style::AdjustUiDensity(_st.height),
+		_st.style.font->height + 2);
+	const auto fullHeight = styledHeight
+		+ _st.padding.top()
+		+ _st.padding.bottom();
 	if (_fullWidthOverride > 0) {
 		const auto padding = _fullRadius
 			? (_st.padding.left() + _st.padding.right())
 			: 0;
-		resize(
-			_fullWidthOverride + padding,
-			_st.height + _st.padding.top() + _st.padding.bottom());
+		resize(_fullWidthOverride + padding, fullHeight);
 	} else if (_fullWidthOverride < 0) {
-		resize(
-			innerWidth - _fullWidthOverride,
-			_st.height + _st.padding.top() + _st.padding.bottom());
+		resize(innerWidth - _fullWidthOverride, fullHeight);
 	} else if (_st.width <= 0) {
 		resize(
 			innerWidth - _st.width + _st.padding.left() + _st.padding.right(),
-			_st.height + _st.padding.top() + _st.padding.bottom());
+			fullHeight);
 	} else {
 		resize(
 			_st.width + _st.padding.left() + _st.padding.right(),
-			_st.height + _st.padding.top() + _st.padding.bottom());
+			fullHeight);
 	}
 	setNaturalWidth(width());
 
@@ -465,7 +472,8 @@ int RoundButton::contentWidth() const {
 		const auto padding = _fullRadius
 			? (_st.padding.left() + _st.padding.right())
 			: 0;
-		const auto delta = _st.height - _st.style.font->height;
+		const auto delta = style::AdjustUiDensity(_st.height)
+			- _st.style.font->height;
 		if (_fullWidthOverride < result + delta) {
 			return std::max(_fullWidthOverride - delta - padding, 1);
 		}
@@ -502,14 +510,20 @@ void RoundButton::paintEvent(QPaintEvent *e) {
 					(*_cornerRadii)[1],
 					(*_cornerRadii)[2],
 					(*_cornerRadii)[3]));
-		} else if (_brushOverride) {
-			PainterHighQualityEnabler hq(p);
-			p.setPen(_penOverride ? *_penOverride : Qt::NoPen);
-			p.setBrush(*_brushOverride);
-			const auto radius = _st.radius ? _st.radius : st::buttonRadius;
-			p.drawRoundedRect(fill, radius, radius);
 		} else {
-			rect.paint(p, fill);
+			const auto radius = style::RoundButtonRadius(
+				_st.radius ? _st.radius : st::buttonRadius,
+				rounded.height());
+			if (_brushOverride || radius != (_st.radius
+					? _st.radius
+					: st::buttonRadius)) {
+				auto hq = PainterHighQualityEnabler(p);
+				p.setPen(_penOverride ? *_penOverride : Qt::NoPen);
+				p.setBrush(_brushOverride ? *_brushOverride : rect.color()->b);
+				p.drawRoundedRect(fill, radius, radius);
+			} else {
+				rect.paint(p, fill);
+			}
 		}
 	};
 	if (_penOverride && !_rippleOverride) {
@@ -606,7 +620,9 @@ QImage RoundButton::prepareRippleMask() const {
 	}
 	return RippleAnimation::RoundRectMask(
 		rounded.size(),
-		_st.radius ? _st.radius : st::buttonRadius);
+		style::RoundButtonRadius(
+			_st.radius ? _st.radius : st::buttonRadius,
+			rounded.height()));
 }
 
 QPoint RoundButton::prepareRippleStartPosition() const {
