@@ -5,6 +5,7 @@
 // https://github.com/desktop-app/legal/blob/master/LEGAL
 //
 #include "ui/widgets/side_bar_button.h"
+#include "ui/style/style_core_policy.h"
 
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
@@ -174,7 +175,8 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
 	auto p = Painter(this);
 	const auto clip = e->rect();
 
-	const auto &bg = _active ? _st.textBgActive : _st.textBg;
+	const auto capsule = _active && style::CurrentUiPolicy().sideBarCapsule;
+	const auto &bg = capsule ? _st.textBg : (_active ? _st.textBgActive : _st.textBg);
 	p.fillRect(clip, bg);
 
 	RippleButton::paintRipple(p, 0, 0);

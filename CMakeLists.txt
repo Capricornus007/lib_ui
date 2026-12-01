@@ -166,6 +166,8 @@ PRIVATE
     ui/style/style_core_direction.h
     ui/style/style_core_font.cpp
     ui/style/style_core_font.h
+    ui/style/style_core_policy.cpp
+    ui/style/style_core_policy.h
     ui/style/style_core_icon.cpp
     ui/style/style_core_icon.h
     ui/style/style_core_palette.cpp

@@ -5,6 +5,7 @@
 // https://github.com/desktop-app/legal/blob/master/LEGAL
 //
 #include "ui/style/style_core_font.h"
+#include "ui/style/style_core_policy.h"
 
 #include "base/algorithm.h"
 #include "base/debug_log.h"
@@ -342,7 +343,8 @@ struct Metrics {
 	}
 	font.setPixelSize(size);
 
-	const auto adjust = (overriden || system);
+	const auto &policy = CurrentFontPolicy();
+	const auto adjust = (overriden || system) && !policy.exactSize;
 	const auto metrics = ComputeMetrics(font, adjust);
 
 	if (monospace || !(flags & FontFlag::SubOrSuper)) {
@@ -352,15 +354,25 @@ struct Metrics {
 			int(base::SafeRound(metrics.pixelSize * kSubSuperMultiplier)));
 	}
 	if (!monospace) {
-		font.setWeight((flags & FontFlag::Bold)
+		const auto bold = (flags & FontFlag::Bold) != 0;
+		font.setWeight(bold
 			? QFont::DemiBold
+			: policy.normalWeight
+			? static_cast<QFont::Weight>(*policy.normalWeight)
 			: QFont::Normal);
-		if (font.bold()) {
-			const auto style = QFontInfo(font).styleName();
-			if (!style.isEmpty() && !style.startsWith(
-					"Semibold",
-					Qt::CaseInsensitive)) {
-				font.setBold(true);
+		if (bold && font.bold()) {
+			const auto face = QFontInfo(font).styleName();
+			const auto semibold = face.startsWith(
+				"Semibold",
+				Qt::CaseInsensitive) || face.startsWith(
+				"Demi",
+				Qt::CaseInsensitive);
+			if (!face.isEmpty() && !semibold) {
+				if (policy.avoidSyntheticBold) {
+					font.setWeight(QFont::Normal);
+				} else {
+					font.setBold(true);
+				}
 			}
 		}
 
